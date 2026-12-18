@@ -152,7 +152,6 @@
     <button class="ctrl" id="btnPlay">▶ Play <kbd>s</kbd></button>
     <button class="ctrl" id="btnPause">⏸ Pause <kbd>S</kbd></button>
     <button class="ctrl" id="btnRestart">↻ Restart story <kbd>n</kbd></button>
-    <button class="ctrl" id="btnWheel">🎡 Fair wheel <kbd>r</kbd></button>
     <button class="ctrl" id="btnBalloon">🎈 Balloon <kbd>p</kbd></button>
     <button class="ctrl" id="btnKite">🪁 Kite <kbd>q</kbd></button>
     <button class="ctrl" id="btnFull">⛶ Fullscreen</button>
@@ -162,7 +161,6 @@
     <div><b>s</b> — start / play the animation</div>
     <div><b>S</b> — pause</div>
     <div><b>n</b> — restart the story from morning</div>
-    <div><b>r / R</b> — rotate / stop the fair wheel</div>
     <div><b>p / P</b> — move / stop the hot-air balloon</div>
     <div><b>q / Q</b> — fly / stop the kite</div>
   </div>
@@ -228,21 +226,13 @@
       document.getElementById('btnPause').addEventListener('click', function () { if (ready) press('S', true); });
       document.getElementById('btnRestart').addEventListener('click', function () { if (ready) press('n', false); });
 
-      var wheelOn = true, balloonOn = true, kiteOn = true;
-      var btnWheel = document.getElementById('btnWheel');
+      var balloonOn = true, kiteOn = true;
       var btnBalloon = document.getElementById('btnBalloon');
       var btnKite = document.getElementById('btnKite');
       function syncToggles() {
-        btnWheel.classList.toggle('off', !wheelOn);
         btnBalloon.classList.toggle('off', !balloonOn);
         btnKite.classList.toggle('off', !kiteOn);
       }
-      btnWheel.addEventListener('click', function () {
-        if (!ready) return;
-        wheelOn = !wheelOn;
-        press(wheelOn ? 'r' : 'R', wheelOn);
-        syncToggles();
-      });
       btnBalloon.addEventListener('click', function () {
         if (!ready) return;
         balloonOn = !balloonOn;

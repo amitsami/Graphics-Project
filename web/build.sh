@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build main1.cpp (OpenGL/GLUT) to WebAssembly for the browser.
+# Build village_story_merged.cpp (OpenGL/GLUT) to WebAssembly for the browser.
 # Needs Emscripten on PATH:  source /path/to/emsdk/emsdk_env.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-em++ web/main1.cpp web/shim/web_shim.cpp \
+em++ web/village_story_merged.cpp web/shim/web_shim.cpp \
   -I web/shim -include web/pre.h \
   -O2 \
   -sLEGACY_GL_EMULATION=1 \
