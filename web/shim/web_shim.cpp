@@ -456,7 +456,8 @@ extern "C" void glutBitmapCharacter(void* font, int character)
             if(bits & (1 << row))
             {
                 float x0 = gRasterX + col * sc;
-                float y0 = gRasterY + row * sc;
+                /* bitmap row 0 is the top row, GL y goes up, so flip the row */
+                float y0 = gRasterY + (6 - row) * sc;
                 glVertex2f(x0, y0);
                 glVertex2f(x0 + sc, y0);
                 glVertex2f(x0 + sc, y0 + sc);
