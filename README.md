@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🌄 Village & Town Scenario
+# 🌄 Village Scenario
 
 ### A C++ / OpenGL (GLUT) graphics story — compiled to WebAssembly and running in your browser.
 
@@ -22,7 +22,7 @@
 
 ## 📖 About
 
-**Village & Town Scenario** is a 2D animated story written in C++ with classic OpenGL / GLUT. It follows a day in the life of a rural community:
+**Village Scenario** is a 2D animated story written in C++ with classic OpenGL / GLUT. It follows a day in the life of a rural community:
 
 - **Morning** — farmers leave their homes and walk down the village road, past the pond, the fields, the cows and the fair wheel.
 - **Midday** — work in the paddy field under the bright sun.
