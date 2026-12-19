@@ -190,7 +190,7 @@ Graphics-Project/
 
 <div align="center">
 
-Made with ❤️ in C++, OpenGL and WebAssembly.
+Made in C++, OpenGL and WebAssembly.
 
 [⬆ Back to top](#-village--town-scenario)
 
