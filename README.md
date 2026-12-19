@@ -192,6 +192,6 @@ Graphics-Project/
 
 Made in C++, OpenGL and WebAssembly.
 
-[⬆ Back to top](#-village--town-scenario)
+[⬆ Back to top](#-village-scenario)
 
 </div>
