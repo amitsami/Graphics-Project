@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🌄 Village Scenario
+# 🌄 Village & Town Scenario
 
 ### A C++ / OpenGL (GLUT) village story — compiled to WebAssembly and running in your browser.
 
@@ -22,7 +22,7 @@
 
 ## 📖 About
 
-**Village Scenario** is a 2D animated village story written in C++ with classic OpenGL / GLUT. It follows a farming couple through one full day in their village:
+**Village & Town Scenario** is a 2D animated village story written in C++ with classic OpenGL / GLUT. It follows a farming couple through one full day in their village:
 
 - **Morning in the village** — the farmers leave home and walk down the winding village road, past the huts, the pond, the fields, the cows, the goats, the clothesline, the kite and the hot-air balloon.
 - **Midday in the field** — they reach the paddy field and work under the sun, digging soil and planting seedlings, with the scarecrow watching over the crops.
@@ -145,7 +145,7 @@ The original code targets Windows + desktop OpenGL 1.x (`<windows.h>`, `<GL/glut
 |---|---|
 | [`web/pre.h`](web/pre.h) | Redirects GL/GLUT calls to the shim via preprocessor macros |
 | [`web/shim/windows.h`](web/shim/windows.h) | Minimal stand-ins for Windows headers and `PlaySound` |
-| [`web/shim/mmsystem.h`](web/shim/mmsystem.h) | Audio stubs (the browser build is silent) |
+| [`web/shim/mmsystem.h`](web/shim/mmsystem.h) | Audio stubs (browser sound is added by `index.html` with Web Audio) |
 | [`web/shim/web_shim.cpp`](web/shim/web_shim.cpp) | Buffers immediate-mode geometry (`glBegin` / `glEnd`), keeps per-vertex colors, triangulates `GL_POLYGON` with ear clipping, batches triangles by color, draws points/lines and renders a 5×7 bitmap font for `glutBitmapCharacter` |
 | [`web/patch_esm.py`](web/patch_esm.py) | Fixes legacy-GL helper ordering in the generated `game.js` when needed |
 
@@ -190,8 +190,8 @@ Graphics-Project/
 
 <div align="center">
 
-Made in C++, OpenGL and WebAssembly.
+Made with ❤️ in C++, OpenGL and WebAssembly.
 
-[⬆ Back to top](#-village-scenario)
+[⬆ Back to top](#-village--town-scenario)
 
 </div>
