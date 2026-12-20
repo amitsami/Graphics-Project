@@ -342,49 +342,94 @@
       function balloonSfx(up) { noise(0.7, 0.07, up ? 250 : 900, 0.7, 0, up ? 1500 : 200); tone(up ? 320 : 700, 0.6, 'sine', 0.05, 0, up ? 760 : 260); }
       function kiteSfx() { for (var i = 0; i < 4; i++) noise(0.1, 0.045, 1600, 0.5, i * 0.12); }
 
-      // Village folk tune (flute-like lead, soft drone and dhol pulse).
-      var FOLK = [
-        392, 440, 523.25, 440, 392, 329.63, 293.66, 329.63,
-        392, 440, 523.25, 587.33, 523.25, 440, 392, 329.63,
-        261.63, 293.66, 329.63, 440, 392, 329.63, 293.66, 261.63,
-        329.63, 392, 440, 523.25, 440, 392, 329.63, 293.66
-      ];
-      var folkIdx = 0;
-      function flute(freq, vol, dur) {
-        tone(freq, dur || 0.38, 'triangle', vol || 0.06);
-        tone(freq * 2, (dur || 0.38) * 0.8, 'sine', (vol || 0.06) * 0.25);
+      function bleat() {
+        if (!soundOn || !ensureAudio()) return;
+        var t0 = audioCtx.currentTime;
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        var lfo = audioCtx.createOscillator(), lg = audioCtx.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(640, t0);
+        o.frequency.exponentialRampToValueAtTime(430, t0 + 0.42);
+        lfo.frequency.value = 27; lg.gain.value = 38;
+        lfo.connect(lg); lg.connect(o.frequency);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.045, t0 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.48);
+        o.connect(g); g.connect(master);
+        lfo.start(t0); o.start(t0); o.stop(t0 + 0.52); lfo.stop(t0 + 0.52);
       }
-      function musicStep() {
-        if (!soundOn || !running) return;
-        ensureAudio();
-        var f = FOLK[folkIdx % FOLK.length];
-        flute(f, 0.06, 0.4);
-        if (folkIdx % 8 === 0) tone(130.81, 1.7, 'sine', 0.034);
-        if (folkIdx % 8 === 4) tone(196.0, 1.7, 'sine', 0.028);
-        if (folkIdx % 4 === 2) tone(118, 0.22, 'sine', 0.055, 0, 58);
-        if (folkIdx % 16 === 14) { flute(f * 1.5, 0.03, 0.18); }
-        folkIdx++;
-      }
-      setInterval(musicStep, 420);
+      function splash() { noise(0.3, 0.06, 1700, 0.8, 0, 900); tone(190, 0.12, 'sine', 0.05, 0, 110); }
+      function crunch() { noise(0.16, 0.05, 2300, 0.8); noise(0.16, 0.05, 2700, 0.8, 0.1); }
+      function steps() { noise(0.07, 0.032, 280, 0.7); }
+      function wind() { noise(1.6, 0.028, 480 + Math.random() * 240, 0.45, 0, 260); }
+      function rustle() { noise(0.2, 0.045, 2100, 0.6); }
 
-      function ambienceTick() {
+      // Scene-synced sound schedule, timed to the C++ phase durations.
+      function buildSchedule() {
+        var ev = [];
+        function add(t, fn) { if (t >= 0 && t < CYCLE) ev.push({ t: t, fn: fn }); }
+        function fill(a, b, step, fn, jitter) {
+          var t = a;
+          while (t < b) {
+            add(t + (jitter ? Math.random() * jitter : 0), fn);
+            t += step;
+          }
+        }
+        // Scene 1 and scene 4: village (cow, goat, wind, birds, steps)
+        [[0, 20.272], [80.672, 102.864]].forEach(function (w) {
+          fill(w[0] + 1.2, w[1], 7.5, moo, 2.2);
+          fill(w[0] + 4.0, w[1], 6.2, bleat, 1.8);
+          fill(w[0] + 0.6, w[1], 2.4, wind, 0.8);
+          fill(w[0] + 2.2, w[1], 3.6, chirp, 1.2);
+          fill(w[0] + 1.0, w[1], 0.55, steps, 0.15);
+        });
+        // Scene 2: field (wind, birds, then hoe and planting synced to work)
+        fill(21.744 + 0.4, 52.352, 2.6, wind, 0.8);
+        fill(21.744 + 1.0, 52.352, 3.0, chirp, 1.4);
+        fill(21.744 + 0.4, 27.904, 0.5, steps, 0.12);
+        fill(45.504, 52.352, 0.5, steps, 0.12);
+        var workStart = 27.904;
+        for (var k = 0; ; k++) {
+          var ta = workStart + 0.335 + k * 1.3404;
+          if (ta >= 45.504) break;
+          add(ta, hoe);
+        }
+        for (var k2 = 0; ; k2++) {
+          var tb = workStart + 0.457 + k2 * 1.8287;
+          if (tb >= 45.504) break;
+          add(tb, rustle);
+        }
+        // Scene 3: market (crowd, vendors, fish and vegetables)
+        fill(53.824 + 0.3, 79.2, 2.3, crowd, 0.6);
+        fill(53.824 + 1.2, 79.2, 4.2, vendor, 1.6);
+        fill(53.824 + 0.4, 60.832, 0.5, steps, 0.12);
+        fill(66.352, 75.5, 0.5, steps, 0.12);
+        var buy = 60.832;
+        [0.5, 2.1, 3.8, 5.2].forEach(function (o) { add(buy + o, crunch); });
+        [1.0, 2.7, 4.4].forEach(function (o) { add(buy + o, splash); });
+        [1.472, 3.072, 4.672].forEach(function (o) { add(buy + o, coin); add(buy + o + 0.12, crunch); });
+        [0.3, 2.0, 4.0, 5.4].forEach(function (o) { add(buy + o, vendor); });
+        ev.sort(function (a, b) { return a.t - b.t; });
+        return ev;
+      }
+      var sched = buildSchedule();
+      var schedIdx = 0, lastCur = 0;
+      function scheduleTick() {
         if (!soundOn || !running) return;
         ensureAudio();
-        var ph = phaseAt(elapsedNow() % CYCLE), sc = sceneOf(ph);
-        if (sc === 'village') {
-          if (Math.random() < 0.28) chirp();
-          if (Math.random() < 0.05) moo();
-          if (Math.random() < 0.2) noise(0.9, 0.015, 620, 0.5);
-        } else if (sc === 'field') {
-          if (Math.random() < 0.3) chirp();
-          if (ph === 'work') { if (Math.random() < 0.7) hoe(); } else if (Math.random() < 0.25) water();
-        } else if (sc === 'market') {
-          if (Math.random() < 0.4) crowd();
-          if (Math.random() < 0.3) coin();
-          if (Math.random() < 0.18) vendor();
+        var cur = elapsedNow() % CYCLE;
+        if (cur < lastCur - 1) schedIdx = 0;
+        lastCur = cur;
+        while (schedIdx < sched.length && sched[schedIdx].t < cur + 0.22) {
+          var e = sched[schedIdx++];
+          var d = e.t - cur;
+          if (d < -0.4) continue;
+          (function (fn, delay) {
+            setTimeout(function () { if (soundOn && running) fn(); }, Math.max(0, delay * 1000));
+          })(e.fn, Math.max(0, d));
         }
       }
-      setInterval(ambienceTick, 800);
+      setInterval(scheduleTick, 80);
 
       function sceneWatch() {
         if (running && soundOn) {
@@ -422,6 +467,7 @@
         } else if (lower === 'n') {
           ensureAudio();
           pausedSec = 0; startTs = performance.now(); lastSceneKey = '';
+          schedIdx = 0; lastCur = 0;
           sweep();
         } else if (lower === 't') {
           soundOn = !upper;
