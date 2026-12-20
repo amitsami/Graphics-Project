@@ -342,21 +342,46 @@
       function balloonSfx(up) { noise(0.7, 0.07, up ? 250 : 900, 0.7, 0, up ? 1500 : 200); tone(up ? 320 : 700, 0.6, 'sine', 0.05, 0, up ? 760 : 260); }
       function kiteSfx() { for (var i = 0; i < 4; i++) noise(0.1, 0.045, 1600, 0.5, i * 0.12); }
 
+      // Village folk tune (flute-like lead, soft drone and dhol pulse).
+      var FOLK = [
+        392, 440, 523.25, 440, 392, 329.63, 293.66, 329.63,
+        392, 440, 523.25, 587.33, 523.25, 440, 392, 329.63,
+        261.63, 293.66, 329.63, 440, 392, 329.63, 293.66, 261.63,
+        329.63, 392, 440, 523.25, 440, 392, 329.63, 293.66
+      ];
+      var folkIdx = 0;
+      function flute(freq, vol, dur) {
+        tone(freq, dur || 0.38, 'triangle', vol || 0.06);
+        tone(freq * 2, (dur || 0.38) * 0.8, 'sine', (vol || 0.06) * 0.25);
+      }
+      function musicStep() {
+        if (!soundOn || !running) return;
+        ensureAudio();
+        var f = FOLK[folkIdx % FOLK.length];
+        flute(f, 0.06, 0.4);
+        if (folkIdx % 8 === 0) tone(130.81, 1.7, 'sine', 0.034);
+        if (folkIdx % 8 === 4) tone(196.0, 1.7, 'sine', 0.028);
+        if (folkIdx % 4 === 2) tone(118, 0.22, 'sine', 0.055, 0, 58);
+        if (folkIdx % 16 === 14) { flute(f * 1.5, 0.03, 0.18); }
+        folkIdx++;
+      }
+      setInterval(musicStep, 420);
+
       function ambienceTick() {
         if (!soundOn || !running) return;
         ensureAudio();
         var ph = phaseAt(elapsedNow() % CYCLE), sc = sceneOf(ph);
         if (sc === 'village') {
-          if (Math.random() < 0.55) chirp();
-          if (Math.random() < 0.1) moo();
-          if (Math.random() < 0.3) noise(0.9, 0.018, 620, 0.5);
+          if (Math.random() < 0.28) chirp();
+          if (Math.random() < 0.05) moo();
+          if (Math.random() < 0.2) noise(0.9, 0.015, 620, 0.5);
         } else if (sc === 'field') {
-          if (Math.random() < 0.45) chirp();
-          if (ph === 'work') { if (Math.random() < 0.85) hoe(); } else if (Math.random() < 0.3) water();
+          if (Math.random() < 0.3) chirp();
+          if (ph === 'work') { if (Math.random() < 0.7) hoe(); } else if (Math.random() < 0.25) water();
         } else if (sc === 'market') {
-          if (Math.random() < 0.5) crowd();
-          if (Math.random() < 0.35) coin();
-          if (Math.random() < 0.22) vendor();
+          if (Math.random() < 0.4) crowd();
+          if (Math.random() < 0.3) coin();
+          if (Math.random() < 0.18) vendor();
         }
       }
       setInterval(ambienceTick, 800);
