@@ -155,6 +155,7 @@
     <button class="ctrl" id="btnBalloon">🎈 Balloon <kbd>p</kbd></button>
     <button class="ctrl" id="btnKite">🪁 Kite <kbd>q</kbd></button>
     <button class="ctrl" id="btnFull">⛶ Fullscreen</button>
+    <button class="ctrl" id="btnSound">🔊 Sound <kbd>t</kbd></button>
   </div>
 
   <div class="legend">
@@ -163,6 +164,7 @@
     <div><b>n</b> — restart the story from morning</div>
     <div><b>p / P</b> — move / stop the hot-air balloon</div>
     <div><b>q / Q</b> — fly / stop the kite</div>
+    <div><b>t / T</b> — sound on / off</div>
   </div>
   <div id="status">Loading…</div>
   <p class="hint">Click the picture once, then use the keyboard. Keys are handled by the program itself (GLUT).</p>
@@ -250,6 +252,161 @@
         var stage = document.getElementById('stage');
         if (document.fullscreenElement) document.exitFullscreen();
         else if (stage.requestFullscreen) stage.requestFullscreen();
+      });
+
+      // ---------- Audio: synthesized ambience and effects (no files) ----------
+      var soundOn = true;
+      var audioCtx = null, master = null, noiseBuf = null;
+      var running = false, startTs = 0, pausedSec = 0, lastSceneKey = '';
+      // Story timeline (seconds), matched to the C++ phase durations.
+      var CYCLE = 104.336;
+      var PHASES = [
+        [0, 1.616, 'home'], [1.616, 20.272, 'village'], [20.272, 21.744, 'fade'],
+        [21.744, 27.904, 'fieldin'], [27.904, 45.504, 'work'], [45.504, 52.352, 'fieldout'],
+        [52.352, 53.824, 'fade'], [53.824, 60.832, 'marketin'], [60.832, 66.352, 'marketbuy'],
+        [66.352, 79.2, 'marketout'], [79.2, 80.672, 'fade'], [80.672, 99.328, 'villageback'],
+        [99.328, 102.864, 'homeend'], [102.864, 104.336, 'fade']
+      ];
+      function phaseAt(t) {
+        for (var i = 0; i < PHASES.length; i++) if (t < PHASES[i][1]) return PHASES[i][2];
+        return 'home';
+      }
+      function sceneOf(p) {
+        if (p === 'fieldin' || p === 'work' || p === 'fieldout') return 'field';
+        if (p === 'marketin' || p === 'marketbuy' || p === 'marketout') return 'market';
+        if (p === 'fade') return '';
+        return 'village';
+      }
+      function elapsedNow() { return running ? (performance.now() - startTs) / 1000 : pausedSec; }
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+          master = audioCtx.createGain();
+          master.gain.value = 0.6;
+          master.connect(audioCtx.destination);
+          var len = Math.floor(audioCtx.sampleRate * 2);
+          noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          var d = noiseBuf.getChannelData(0);
+          for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+      function tone(freq, dur, type, vol, delay, endFreq) {
+        if (!soundOn || !ensureAudio()) return;
+        var t0 = audioCtx.currentTime + (delay || 0);
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type || 'sine';
+        o.frequency.setValueAtTime(freq, t0);
+        if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.06);
+      }
+      function noise(dur, vol, freq, q, delay, endFreq) {
+        if (!soundOn || !ensureAudio()) return;
+        var t0 = audioCtx.currentTime + (delay || 0);
+        var src = audioCtx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+        var f = audioCtx.createBiquadFilter(); f.type = 'bandpass';
+        f.frequency.setValueAtTime(freq || 800, t0);
+        if (endFreq) f.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
+        f.Q.value = q || 0.8;
+        var g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), t0 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(f); f.connect(g); g.connect(master);
+        src.start(t0); src.stop(t0 + dur + 0.06);
+      }
+      function chirp() {
+        var n = 2 + Math.floor(Math.random() * 2);
+        for (var i = 0; i < n; i++) {
+          var f = 2100 + Math.random() * 1300;
+          tone(f, 0.07, 'sine', 0.045, i * 0.1, f + 700);
+        }
+      }
+      function moo() { tone(155, 0.55, 'sawtooth', 0.05, 0, 92); tone(120, 0.5, 'sine', 0.05, 0.05, 80); }
+      function hoe() { noise(0.13, 0.11, 170, 0.7); tone(90, 0.16, 'sine', 0.11, 0, 42); }
+      function water() { noise(0.35, 0.045, 3200, 0.6); }
+      function crowd() { noise(1.1, 0.032, 420 + Math.random() * 260, 0.55); }
+      function coin() { tone(2100, 0.11, 'triangle', 0.055, 0, 2500); tone(2850, 0.09, 'triangle', 0.045, 0.06, 3200); }
+      function vendor() { tone(460 + Math.random() * 140, 0.16, 'triangle', 0.04, 0, 600); tone(600, 0.2, 'triangle', 0.035, 0.15, 480); }
+      function whoosh() { noise(0.55, 0.06, 300, 0.7, 0, 1600); }
+      function chime() { tone(660, 0.55, 'sine', 0.06); tone(880, 0.55, 'sine', 0.045, 0.08); tone(1320, 0.7, 'sine', 0.035, 0.17); }
+      function click() { tone(420, 0.06, 'triangle', 0.07, 0, 300); }
+      function sweep() { tone(280, 0.5, 'sine', 0.06, 0, 1000); noise(0.5, 0.04, 500, 0.7, 0, 2000); }
+      function balloonSfx(up) { noise(0.7, 0.07, up ? 250 : 900, 0.7, 0, up ? 1500 : 200); tone(up ? 320 : 700, 0.6, 'sine', 0.05, 0, up ? 760 : 260); }
+      function kiteSfx() { for (var i = 0; i < 4; i++) noise(0.1, 0.045, 1600, 0.5, i * 0.12); }
+
+      function ambienceTick() {
+        if (!soundOn || !running) return;
+        ensureAudio();
+        var ph = phaseAt(elapsedNow() % CYCLE), sc = sceneOf(ph);
+        if (sc === 'village') {
+          if (Math.random() < 0.55) chirp();
+          if (Math.random() < 0.1) moo();
+          if (Math.random() < 0.3) noise(0.9, 0.018, 620, 0.5);
+        } else if (sc === 'field') {
+          if (Math.random() < 0.45) chirp();
+          if (ph === 'work') { if (Math.random() < 0.85) hoe(); } else if (Math.random() < 0.3) water();
+        } else if (sc === 'market') {
+          if (Math.random() < 0.5) crowd();
+          if (Math.random() < 0.35) coin();
+          if (Math.random() < 0.22) vendor();
+        }
+      }
+      setInterval(ambienceTick, 800);
+
+      function sceneWatch() {
+        if (running && soundOn) {
+          var sc = sceneOf(phaseAt(elapsedNow() % CYCLE));
+          if (sc && sc !== lastSceneKey) {
+            if (lastSceneKey !== '') whoosh();
+            lastSceneKey = sc;
+          }
+        }
+        requestAnimationFrame(sceneWatch);
+      }
+      requestAnimationFrame(sceneWatch);
+
+      var btnSound = document.getElementById('btnSound');
+      function syncSoundBtn() { btnSound.classList.toggle('off', !soundOn); }
+      btnSound.addEventListener('click', function () {
+        soundOn = !soundOn;
+        if (soundOn) { ensureAudio(); click(); }
+        syncSoundBtn();
+      });
+
+      window.addEventListener('keydown', function (e) {
+        var kc = e.keyCode || e.which;
+        var lower = String.fromCharCode(kc).toLowerCase();
+        var upper = !!e.shiftKey;
+        if (lower === 's') {
+          if (upper) {
+            if (running) { pausedSec = elapsedNow(); running = false; }
+            click();
+          } else {
+            ensureAudio();
+            if (!running) { startTs = performance.now() - pausedSec * 1000; running = true; }
+            chime();
+          }
+        } else if (lower === 'n') {
+          ensureAudio();
+          pausedSec = 0; startTs = performance.now(); lastSceneKey = '';
+          sweep();
+        } else if (lower === 't') {
+          soundOn = !upper;
+          if (soundOn) { ensureAudio(); click(); }
+          syncSoundBtn();
+        } else if (lower === 'p') {
+          ensureAudio(); balloonSfx(!upper);
+        } else if (lower === 'q') {
+          ensureAudio(); if (!upper) kiteSfx();
+        }
       });
     })();
   </script>
