@@ -291,9 +291,42 @@
           noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
           var d = noiseBuf.getChannelData(0);
           for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          loadAmbience();
         }
         if (audioCtx.state === 'suspended') audioCtx.resume();
         return audioCtx;
+      }
+      // Village ambience bed from Pixabay (royalty-free), looped seamlessly.
+      var ambienceBuf = null, ambienceSrc = null, ambienceGain = null, ambienceLoading = false;
+      function loadAmbience() {
+        if (ambienceLoading || ambienceBuf || !audioCtx) return;
+        ambienceLoading = true;
+        fetch('audio/village.mp3').then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
+          return new Promise(function (res, rej) {
+            audioCtx.decodeAudioData(ab, function (buf) { res(buf); }, function (err) { rej(err); });
+          });
+        }).then(function (buf) {
+          ambienceBuf = buf;
+          if (running && soundOn) { ensureAudio(); startAmbience(); }
+        }).catch(function () { ambienceLoading = false; });
+      }
+      function startAmbience() {
+        if (!soundOn || !running || !audioCtx || !ambienceBuf || ambienceSrc) return;
+        var off = (elapsedNow() % CYCLE) % ambienceBuf.duration;
+        ambienceSrc = audioCtx.createBufferSource();
+        ambienceSrc.buffer = ambienceBuf;
+        ambienceSrc.loop = true;
+        ambienceGain = audioCtx.createGain();
+        ambienceGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        ambienceGain.gain.exponentialRampToValueAtTime(0.55, audioCtx.currentTime + 1.0);
+        ambienceSrc.connect(ambienceGain); ambienceGain.connect(master);
+        ambienceSrc.start(0, off);
+      }
+      function stopAmbience() {
+        if (!ambienceSrc) return;
+        var s = ambienceSrc; ambienceSrc = null;
+        try { s.stop(); } catch (e) {}
+        try { s.disconnect(); } catch (e) {}
       }
       function tone(freq, dur, type, vol, delay, endFreq) {
         if (!soundOn || !ensureAudio()) return;
@@ -451,7 +484,7 @@
       function syncSoundBtn() { btnSound.classList.toggle('off', !soundOn); }
       btnSound.addEventListener('click', function () {
         soundOn = !soundOn;
-        if (soundOn) { ensureAudio(); click(); }
+        if (soundOn) { ensureAudio(); click(); startAmbience(); } else stopAmbience();
         syncSoundBtn();
       });
 
@@ -461,21 +494,23 @@
         var upper = !!e.shiftKey;
         if (lower === 's') {
           if (upper) {
-            if (running) { pausedSec = elapsedNow(); running = false; }
+            if (running) { pausedSec = elapsedNow(); running = false; stopAmbience(); }
             click();
           } else {
             ensureAudio();
-            if (!running) { startTs = performance.now() - pausedSec * 1000; running = true; }
+            if (!running) { startTs = performance.now() - pausedSec * 1000; running = true; startAmbience(); }
             chime();
           }
         } else if (lower === 'n') {
           ensureAudio();
+          stopAmbience();
           pausedSec = 0; startTs = performance.now(); lastSceneKey = '';
           schedIdx = 0; lastCur = 0;
+          startAmbience();
           sweep();
         } else if (lower === 't') {
           soundOn = !upper;
-          if (soundOn) { ensureAudio(); click(); }
+          if (soundOn) { ensureAudio(); click(); startAmbience(); } else stopAmbience();
           syncSoundBtn();
         } else if (lower === 'p') {
           ensureAudio(); balloonSfx(!upper);
